@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenTacBench Insert-USB · ACT 策略实验报告</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            'academic-blue': '#2563eb',
+            'academic-dark': '#0f172a',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+  <!-- Hero Section -->
+  <header class="bg-white py-12 border-b border-gray-200">
+    <div class="max-w-6xl mx-auto px-6 text-center">
+      <h1 class="text-3xl md:text-4xl font-bold text-slate-900 leading-tight mb-6">
+        基于 <span class="text-academic-blue">OpenTacBench</span> 的 <code>insert_USB</code> 双模态 ACT 策略实验报告
+      </h1>
+      <nav class="flex flex-wrap justify-center gap-3">
+        <a href="#sec1" class="px-4 py-2 bg-gray-50 hover:bg-blue-50 text-slate-700 hover:text-academic-blue border border-gray-200 hover:border-blue-200 rounded-md text-sm font-medium transition-colors">1. 实验设置与边界</a>
+        <a href="#sec2" class="px-4 py-2 bg-gray-50 hover:bg-blue-50 text-slate-700 hover:text-academic-blue border border-gray-200 hover:border-blue-200 rounded-md text-sm font-medium transition-colors">2. 有无触觉对比</a>
+        <a href="#sec3" class="px-4 py-2 bg-gray-50 hover:bg-blue-50 text-slate-700 hover:text-academic-blue border border-gray-200 hover:border-blue-200 rounded-md text-sm font-medium transition-colors">3. 触觉训练方式对比</a>
+        <a href="#sec4" class="px-4 py-2 bg-gray-50 hover:bg-blue-50 text-slate-700 hover:text-academic-blue border border-gray-200 hover:border-blue-200 rounded-md text-sm font-medium transition-colors">4. 数据量对比</a>
+        <a href="#sec5" class="px-4 py-2 bg-gray-50 hover:bg-blue-50 text-slate-700 hover:text-academic-blue border border-gray-200 hover:border-blue-200 rounded-md text-sm font-medium transition-colors">5. 模型边界与改进方向</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Section 1 -->
+  <section id="sec1" class="py-12 bg-gray-50">
+    <div class="max-w-6xl mx-auto px-6">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b border-gray-200 pb-2">1. 实验设置与实验边界</h2>
+      <p class="text-slate-700 leading-relaxed mb-4 text-base">
+        本实验基于 <strong>OpenTacBench</strong> 仿真平台（Isaac Sim 4.5 + Isaac Lab 2.1.1 + TacEx UIPC 软体接触物理引擎），针对双模态精细插孔任务 <strong><code>insert_USB</code></strong>，采用 <strong>ACT</strong> 端到端策略模型开展仿真实验，完整覆盖示范数据采集（155 条，单批成功率约 70.3%）、数据预处理打包、多组对照训练与闭环仿真测试全流程。
+      </p>
+      <p class="text-slate-700 leading-relaxed mb-4 text-base">
+        在任务流程与物理边界方面，<code>insert_USB</code> 在 <code>pre_move</code> 阶段仅张开夹爪（空手起步），策略需端到端完成「定位随机化蓝槽（<code>±30 mm</code>）→ 抓取 USB → 拔出 → 搬运至随机化红槽（<code>±30 mm</code>）→ 对准 → 下插」全流程。目标红槽 <code>USB_slot_target_1_5mm.usd</code> 孔径 <code>13.5 × 6.0 mm</code>，<strong>单边物理间隙仅 <code>0.75 mm</code></strong>，对定位精度要求极为严苛。
+      </p>
+      <p class="text-slate-700 leading-relaxed mb-8 text-base">
+        在基准训练配置方面，策略采用 ACT（约 95.58M 参数，ResNet-18 视觉与触觉编码器，4 层 Encoder / 7 层 Decoder），统一设置为 <code>batch_size = 64</code>、<code>lr = 1e-5</code>、<code>chunk_size = 50</code>、<code>num_steps = 20,000</code>，默认推理开启 <code>temporal_agg = True (k = 0.01)</code>，最大策略步数 <code>step_lim = 300</code>。
+      </p>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">1.1 任务原生成功标准（<code>envs/insert_USB.py</code>）</h3>
+      <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm mb-8">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">原生判定项</th>
+              <th class="px-4 py-3 text-center font-semibold text-gray-600">阈值条件</th>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">物理含义</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-slate-700">
+            <tr><td class="px-4 py-2.5 font-medium">水平对准（<code>xy_ok</code>）</td><td class="px-4 py-2.5 text-center"><code>|Δx| &lt; 2.0 mm</code> 且 <code>|Δy| &lt; 2.0 mm</code></td><td class="px-4 py-2.5">USB 插头中心与目标孔中心在水平面对齐</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">插入深度（<code>z_ok</code>）</td><td class="px-4 py-2.5 text-center"><code>|Δz| &lt; 3.0 mm</code></td><td class="px-4 py-2.5">插头确实落入孔内（若压在槽口表面则 <code>Δz ≈ 12.4–12.7 mm</code>）</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">竖直姿态（<code>angle_ok</code>）</td><td class="px-4 py-2.5 text-center"><code>tilt_angle &lt; 15°</code>（<code>z_dot &gt; 0.965</code>）</td><td class="px-4 py-2.5">USB 保持竖直，未倾倒或明显歪斜</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">末端高度（<code>ee_z_ok</code>）</td><td class="px-4 py-2.5 text-center"><code>ee_z &gt; 0.145 m</code></td><td class="px-4 py-2.5">机械臂末端处于正常作业高度，排除异常撞桌</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">1.2 过程诊断评价指标（每组评估 100 局）</h3>
+      <p class="text-slate-600 text-sm mb-3">由于 <code>0.75 mm</code> 单边物理间隙极为严苛，端到端二值成功率普遍接近 0%（指标区分度不足）。为刻画模型在不同操作阶段的学习程度，基于评估日志 <code>metadata.json</code> 引入以下过程诊断指标：</p>
+      <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">评价指标</th>
+              <th class="px-4 py-3 text-center font-semibold text-gray-600">来源</th>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">分析含义</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-slate-700">
+            <tr><td class="px-4 py-2.5 font-medium">Val L1 最终值</td><td class="px-4 py-2.5 text-center">训练验证集</td><td class="px-4 py-2.5">离线动作预测的泛化误差收敛水平</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">正式成功率（Success）</td><td class="px-4 py-2.5 text-center">原生判定</td><td class="px-4 py-2.5">满足全部 4 项原生条件的最终通过率</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">XY 误差均值 / 中位数</td><td class="px-4 py-2.5 text-center">原生 <code>xy_error</code></td><td class="px-4 py-2.5">衡量搬运并定位至目标槽中心的整体与典型水平精度</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">姿态达标率（<code>angle_ok</code>）</td><td class="px-4 py-2.5 text-center">原生 <code>angle_ok</code></td><td class="px-4 py-2.5">衡量抓取与搬运全过程保持 USB 竖直姿态的稳定性</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">Z 误差中位数（Median Z）</td><td class="px-4 py-2.5 text-center">原生 <code>abs_z_error</code></td><td class="px-4 py-2.5">诊断失败形态（<code>~12.7 mm</code> 表示压在红槽表面未入孔）</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">到槽率（<code>xy &lt; 20 mm</code>）</td><td class="px-4 py-2.5 text-center">自定义过程指标</td><td class="px-4 py-2.5">衡量“成功抓起 USB 并跨桌搬运至红槽附近”的粗操作完成率</td></tr>
+            <tr><td class="px-4 py-2.5 font-medium">近孔精度（<code>xy &lt; 5 mm</code>）</td><td class="px-4 py-2.5 text-center">自定义过程指标</td><td class="px-4 py-2.5">衡量接近插孔引导区的高精度落点比例</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2 -->
+  <section id="sec2" class="py-12 bg-white">
+    <div class="max-w-6xl mx-auto px-6">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b border-gray-200 pb-2">2. 有无触觉对比（50 条：<code>Vision-Only</code> vs <code>VT-Freeze</code>）</h2>
+      <p class="text-slate-700 leading-relaxed mb-6 text-base">
+        在相同 50 条示范、双视角相机与 <code>20,000</code> 步训练下，对比纯视觉基线与加入预训练冻结触觉编码器（<code>VT-Freeze</code>），每组均评估 100 局：
+      </p>
+
+      <div class="overflow-x-auto rounded-lg border border-gray-200 shadow-sm mb-8">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">方案</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Val L1</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">正式成功率</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Mean XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">到槽率 (&lt;20mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">近孔 (&lt;5mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600"><code>xy_ok</code> (&lt;2mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median Z</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">姿态达标</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-slate-700 bg-white">
+            <tr>
+              <td class="px-4 py-3 font-medium">50-ep Vision-Only</td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center">21.8 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">12.9 mm</td>
+              <td class="px-3 py-3 text-center">77.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">11.0%</td>
+              <td class="px-3 py-3 text-center">1.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">12.8 mm</td>
+              <td class="px-3 py-3 text-center">81.0%</td>
+            </tr>
+            <tr class="bg-blue-50/70">
+              <td class="px-4 py-3 font-bold text-academic-blue">50-ep VT-Freeze（综合更优）</td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">20.9 mm</td>
+              <td class="px-3 py-3 text-center">13.2 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">83.0%</td>
+              <td class="px-3 py-3 text-center">9.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">3.0%</td>
+              <td class="px-3 py-3 text-center">12.9 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">84.0%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">2.1 触觉传感器图像物理演化特征（以典型失败局 <code>Seed 100007</code> 为例）</h3>
+      <figure class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm mb-6">
+        <img src="static/figures/tactile_phases.png" alt="Failed Rollout Tactile Shear Evolution" class="w-full h-auto rounded-lg">
+        <figcaption class="mt-3 text-slate-600 text-sm text-center">
+          图 1：典型失败局（<code>Seed 100007</code>）的第三人称视角与双侧 GelSight Mini（<code>rgb_marker</code>）演化。偏心抵槽阶段（c）产生显著大剪切力形变，持续下压阶段（d）进一步演变为指尖相对滑动。
+        </figcaption>
+      </figure>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-slate-700 leading-relaxed">
+        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+          <p class="mb-2"><strong>(a) 初始未接触</strong>：背景呈均匀三色光渐变，<code>9×7</code> 黑色圆形 Marker 阵列规则正交排列，无压痕与位移。</p>
+          <p><strong>(b) 夹住并提起 USB</strong>：左右 GelPad 出现清晰对称的 USB 本体矩形压痕与中部胶囊轮廓，Marker 阵列基本齐整，仅接触边界存在轻微局部拉伸。</p>
+        </div>
+        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+          <p class="mb-2"><strong>(c) 偏心抵槽（大剪切力）</strong>：USB 搬运至红槽上方下压但偏离孔口，插头受斜向反力产生强力矩，Marker 阵列出现<strong>剧烈倾斜与拉伸的大剪切力形变</strong>。</p>
+          <p><strong>(d) 持续死压槽面（发生滑动）</strong>：机械臂继续施压超出静摩擦上限，USB 在指尖内发生<strong>明显相对滑动与扭转</strong>，原有压痕位置偏移、Marker 阵列呈现波浪状错位。</p>
+        </div>
+      </div>
+
+      <p class="text-slate-700 leading-relaxed mt-5 text-sm">
+        <strong>对比小结</strong>：触觉图像能够持续编码夹持姿态与接触受力变化，因此 <code>VT-Freeze</code> 在搬运稳定性（到槽率 <code>77.0% → 83.0%</code>）、姿态达标率（<code>81.0% → 84.0%</code>）、Mean XY（<code>21.8 → 20.9 mm</code>）与 <code>xy_ok</code>（<code>1.0% → 3.0%</code>）上均优于纯视觉；但在未微调且示范缺乏触觉纠偏的前提下，大剪切力信号尚不足以引导策略自主滑入槽口。
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 3 -->
+  <section id="sec3" class="py-12 bg-gray-50">
+    <div class="max-w-6xl mx-auto px-6">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b border-gray-200 pb-2">3. 触觉训练方式对比（50 条：<code>Freeze</code> vs <code>Finetune</code> vs <code>From-Scratch</code>）</h2>
+      <p class="text-slate-700 leading-relaxed mb-6 text-base">
+        使用同一批 50 条示范、相同双相机配置与 <code>20,000</code> 训练步数，对比三种触觉编码器训练策略（每组均评估 100 局）：
+      </p>
+
+      <div class="overflow-x-auto rounded-lg border border-gray-200 shadow-sm mb-6 bg-white">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">方案</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600"><code>ckpt</code> / <code>lr_tac</code></th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Val L1</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">正式成功率</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Mean XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">到槽率 (&lt;20mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">近孔 (&lt;5mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600"><code>xy_ok</code> (&lt;2mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median Z</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">姿态达标</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-slate-700">
+            <tr>
+              <td class="px-4 py-3 font-medium">50-ep From-Scratch</td>
+              <td class="px-3 py-3 text-center"><code>null</code> / <code>1e-5</code></td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center">21.6 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">13.2 mm</td>
+              <td class="px-3 py-3 text-center">82.0%</td>
+              <td class="px-3 py-3 text-center">7.0%</td>
+              <td class="px-3 py-3 text-center">2.0%</td>
+              <td class="px-3 py-3 text-center">12.9 mm</td>
+              <td class="px-3 py-3 text-center">82.0%</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium">50-ep Freeze</td>
+              <td class="px-3 py-3 text-center">预训练 / <code>0.0</code></td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center">20.9 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">13.2 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">83.0%</td>
+              <td class="px-3 py-3 text-center">9.0%</td>
+              <td class="px-3 py-3 text-center">3.0%</td>
+              <td class="px-3 py-3 text-center">12.9 mm</td>
+              <td class="px-3 py-3 text-center">84.0%</td>
+            </tr>
+            <tr class="bg-blue-50/70">
+              <td class="px-4 py-3 font-bold text-academic-blue">50-ep Finetune（综合最优）</td>
+              <td class="px-3 py-3 text-center">预训练 / <code>1e-5</code></td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">1.0% (1/100)</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">19.6 mm</td>
+              <td class="px-3 py-3 text-center">14.3 mm</td>
+              <td class="px-3 py-3 text-center">77.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">10.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">5.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">12.7 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">90.0%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-white p-5 rounded-lg border border-gray-200 shadow-sm text-sm text-slate-700 leading-relaxed space-y-2">
+        <p><strong>1. 预训练是否有帮助？有帮助。</strong>在 50 条小样本与 <code>1e-5</code> 学习率下，随机初始化 ResNet-18（<code>From-Scratch</code>）难以从零学出有效触觉表征，在 Mean XY（<code>21.6 mm</code>）、近孔精度（<code>7.0%</code>）、<code>xy_ok</code>（<code>2.0%</code>）和姿态达标率（<code>82.0%</code>）上均弱于预训练组。</p>
+        <p><strong>2. 预训练特征是否需要适应下游任务？需要。</strong>冻结组（<code>Freeze</code>）无法针对 USB 接触形变做适配；采用小学习率（<code>1e-5</code>）微调的 <strong><code>Finetune</code></strong> 在 Mean XY（<code>19.6 mm</code>）、<code>&lt;5 mm</code>（<code>10.0%</code>）、<code>&lt;2 mm</code>（<code>5.0%</code>）及姿态控制（<code>90.0%</code>）上全面领先，也是唯一跑出成功插入（<code>1/100</code>）的方案。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4 -->
+  <section id="sec4" class="py-12 bg-white">
+    <div class="max-w-6xl mx-auto px-6">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b border-gray-200 pb-2">4. 数据量对比（Data Scaling：<code>50</code> → <code>100</code> → <code>150</code> 条示范）</h2>
+      <p class="text-slate-700 leading-relaxed mb-6 text-base">
+        固定采用综合表现最佳的 <code>Finetune</code> 配置与 <code>20,000</code> 训练步数，将数据规模由 <code>50</code> 扩展至 <code>100</code> 与 <code>150</code> 条（每组均评估 100 局）：
+      </p>
+
+      <div class="overflow-x-auto rounded-lg border border-gray-200 shadow-sm mb-8">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-4 py-3 text-left font-semibold text-gray-600">方案（数据量）</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">实际 Epoch</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Val L1 终点</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">正式成功率</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Mean XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median XY</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">到槽率 (&lt;20mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">近孔 (&lt;5mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600"><code>xy_ok</code> (&lt;2mm)</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">Median Z</th>
+              <th class="px-3 py-3 text-center font-semibold text-gray-600">姿态达标</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-slate-700 bg-white">
+            <tr>
+              <td class="px-4 py-3 font-medium">50-ep Finetune</td>
+              <td class="px-3 py-3 text-center">~140</td>
+              <td class="px-3 py-3 text-center">~0.098</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">1.0% (1/100)</td>
+              <td class="px-3 py-3 text-center">19.6 mm</td>
+              <td class="px-3 py-3 text-center">14.3 mm</td>
+              <td class="px-3 py-3 text-center">77.0%</td>
+              <td class="px-3 py-3 text-center">10.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">5.0%</td>
+              <td class="px-3 py-3 text-center">12.7 mm</td>
+              <td class="px-3 py-3 text-center">90.0%</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-3 font-medium">100-ep Finetune（精细定位最优）</td>
+              <td class="px-3 py-3 text-center">~70</td>
+              <td class="px-3 py-3 text-center">~0.081</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center">13.4 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">8.4 mm</td>
+              <td class="px-3 py-3 text-center">90.0%</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">13.0%</td>
+              <td class="px-3 py-3 text-center">2.0%</td>
+              <td class="px-3 py-3 text-center">12.7 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-slate-900">97.0%</td>
+            </tr>
+            <tr class="bg-blue-50/70">
+              <td class="px-4 py-3 font-bold text-academic-blue">150-ep Finetune（搬运最稳 / Loss 最低）</td>
+              <td class="px-3 py-3 text-center">~47</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">~0.074</td>
+              <td class="px-3 py-3 text-center">0.0% (0/100)</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">11.9 mm</td>
+              <td class="px-3 py-3 text-center">10.0 mm</td>
+              <td class="px-3 py-3 text-center font-bold text-academic-blue">98.0%</td>
+              <td class="px-3 py-3 text-center">8.0%</td>
+              <td class="px-3 py-3 text-center">1.0%</td>
+              <td class="px-3 py-3 text-center">12.7 mm</td>
+              <td class="px-3 py-3 text-center">93.0%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm mb-8">
+        <img src="static/figures/xy_error_and_scaling.png" alt="Ablation and Data Scaling" class="w-full h-auto rounded-lg">
+        <figcaption class="mt-3 text-slate-600 text-sm text-center">
+          图 2：左图为 50 条四组消融的空间误差对比；右图为 50 → 100 → 150 条数据缩放下，搬运到槽率由 77.0% 单调跃升至 98.0%，Mean XY 由 19.6 mm 收敛至 11.9 mm。
+        </figcaption>
+      </figure>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">4.1 Data Scaling 下 Train / Val L1 曲线同图对比</h3>
+      <figure class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm">
+        <img src="static/figures/scaling_l1_combined.png" alt="Combined 50 100 150 L1 Loss" class="w-full h-auto rounded-lg">
+        <figcaption class="mt-3 text-slate-600 text-sm text-center">
+          图 3：50 / 100 / 150 条数据在统一优化步数（0–20,000 steps）下的 Val L1（左）与 Train L1（右）同图对比。随数据规模扩大，Val L1 终点水平从 <code>0.098 → 0.082 → 0.075</code> 清晰下探；150 版 <code>&lt;5 mm</code> 略低于 100 版主要因为固定 <code>20,000</code> 步使遍历 epoch 降至 47，末段微调欠拟合。
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Section 5 -->
+  <section id="sec5" class="py-12 bg-gray-50">
+    <div class="max-w-6xl mx-auto px-6">
+      <h2 class="text-2xl font-bold text-slate-900 mb-6 border-b border-gray-200 pb-2">5. 模型边界定位与改进方向</h2>
+
+      <div class="bg-white p-6 rounded-lg border border-gray-200 shadow-sm mb-8">
+        <h3 class="text-lg font-bold text-slate-900 mb-2">5.1 结合 OpenTacBench 同任务表现的合理性评估</h3>
+        <p class="text-slate-700 text-sm leading-relaxed">
+          在 <strong>OpenTacBench</strong> 同任务榜单上，即便是参数量远大于 ACT 的 VLA 与世界动作模型（WAM）也普遍仅取得个位数成功率。ACT 作为约 95M 参数的轻量级模仿学习策略，在双槽 <code>±30 mm</code> 跨桌视觉定位下难以将误差稳定压缩到 <code>0.75 mm</code> 物理间隙以内；当插头尚未进入槽口接触引导区时，触觉模块无法单靠自身跨越厘米级视觉偏差，因而难以在端到端成功率上实现从 0 到 1 的跃迁。
+        </p>
+      </div>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">5.2 示范数据边界与 ACT 模型原理边界</h3>
+      <figure class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-6">
+        <img src="static/figures/expert_traj_diagnosis.png" alt="Expert Trajectory Overshoot" class="w-full h-auto rounded-lg">
+        <figcaption class="mt-3 text-slate-600 text-sm text-center">
+          图 4：前 3 条专家轨迹末尾 80 帧 X/Z 演化（相对最终目标）。前 50 条统计显示 <strong>74% (37/50) 存在 ≥2 次 X 向折返</strong>，<strong>58% (29/50) 存在 &gt;1 mm 过冲（最大 6.41 mm）</strong>，源于 <code>insert_USB.py</code> 连续两段 <code>place_actor</code> 消除噪声时的预退绕行。
+        </figcaption>
+      </figure>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+        <div class="bg-white p-5 rounded-lg border border-gray-200 shadow-sm">
+          <h4 class="font-bold text-slate-900 mb-2">示范数据边界（预退绕行 + 缺乏纠偏）</h4>
+          <p class="text-slate-700 text-sm leading-relaxed">专家轨迹普遍存在的“过冲再折返”使相似空间位置对应正反两种动作标签，直接诱发回归模型均值塌缩；同时专家轨迹全为“一次直插”，不包含压偏后靠触觉滑移寻孔的恢复示范。</p>
+        </div>
+        <div class="bg-white p-5 rounded-lg border border-gray-200 shadow-sm">
+          <h4 class="font-bold text-slate-900 mb-2">ACT 模型原理边界</h4>
+          <p class="text-slate-700 text-sm leading-relaxed">ResNet-18 与 <code>256×256</code> 输入的视觉空间分辨力有限，且 ACT 基于单峰 L1 回归，在多模态折返样本上倾向于输出折中停滞动作，限制了亚毫米级精细对准。</p>
+        </div>
+      </div>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">5.3 训推平滑机理探索：<code>temporal_agg</code> 视频对比（<code>Seed 100007</code>）</h3>
+      <p class="text-slate-700 text-sm leading-relaxed mb-4">
+        精细插孔存在“不纠不行，一纠过头”的内在矛盾。以下在同一初始场景（<code>Seed 100007</code>）下，对比三组不同 <code>temporal_agg</code> 推理设置的行为表现：
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+          <video controls autoplay muted loop playsinline src="static/videos/default_100007.mp4" class="w-full bg-black"></video>
+          <div class="p-4">
+            <div class="font-bold text-slate-900 text-sm mb-1">默认微调：<code>temporal_agg=True, k=0.01</code></div>
+            <p class="text-xs text-slate-600 leading-relaxed">轨迹平顺稳定、能顺利抓起并运到红槽上方，但历史加权较重导致末段局部纠偏偏慢、压在槽面未入孔。</p>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+          <video controls autoplay muted loop playsinline src="static/videos/freq10_100007.mp4" class="w-full bg-black"></video>
+          <div class="p-4">
+            <div class="font-bold text-slate-900 text-sm mb-1">关闭平滑高频重规划：<code>False, freq=10</code></div>
+            <p class="text-xs text-slate-600 leading-relaxed">无时间平滑下，每 10 步重规划受多模态偏差影响产生 chunk 跳变，夹起 USB 后机械臂原地高频抖动停滞。</p>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
+          <video controls autoplay muted loop playsinline src="static/videos/k01_100007.mp4" class="w-full bg-black"></video>
+          <div class="p-4">
+            <div class="font-bold text-slate-900 text-sm mb-1">大衰减平滑：<code>temporal_agg=True, k=0.1</code></div>
+            <p class="text-xs text-slate-600 leading-relaxed">权重过度集中于最新帧，动作响应明显加快，但丢失平滑稳态并放大单步噪声，动作精度明显下降。</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="text-lg font-semibold text-slate-800 mb-3">5.4 改进方向</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-blue-50/60 border border-blue-100 rounded-lg p-5">
+          <h4 class="font-bold text-slate-900 text-sm mb-1.5">1. 示范数据升级</h4>
+          <p class="text-slate-700 text-sm">合并 <code>insert_USB.py</code> 冗余双段 <code>place_actor</code> 消除预退折返，并引入 RL 辅助采集（如 RFCL）或扰动恢复，注入“压偏后靠触觉滑移寻孔”的纠偏示范。</p>
+        </div>
+        <div class="bg-blue-50/60 border border-blue-100 rounded-lg p-5">
+          <h4 class="font-bold text-slate-900 text-sm mb-1.5">2. 策略架构升级</h4>
+          <p class="text-slate-700 text-sm">将单峰 L1 回归的 ACT 升级为原生支持多模态动作分布的 <strong>Diffusion Policy / Flow Matching</strong>（或更大容量的 VLA 基座），从原理上避免均值塌缩。</p>
+        </div>
+        <div class="bg-blue-50/60 border border-blue-100 rounded-lg p-5">
+          <h4 class="font-bold text-slate-900 text-sm mb-1.5">3. 粗细解耦分层控制</h4>
+          <p class="text-slate-700 text-sm">发挥当前多模态策略在粗搬运上已达 <code>98.0%</code> 到槽率的优势，接触槽面检测到剪切/压紧信号后切换至高频闭环触觉伺服完成最后 <code>1 mm</code> 插孔。</p>
+        </div>
+        <div class="bg-blue-50/60 border border-blue-100 rounded-lg p-5">
+          <h4 class="font-bold text-slate-900 text-sm mb-1.5">4. 训练步数随数据规模缩放</h4>
+          <p class="text-slate-700 text-sm">数据量扩至 150 条及以上时，同步将 <code>num_steps</code> 增至 <code>30,000~40,000</code> 步以维持充足 epoch 数，避免精细对准阶段欠拟合。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="bg-white border-t border-gray-200 py-8 text-center text-slate-500 text-xs">
+    OpenTacBench · insert_USB ACT Experiment Report
+  </footer>
+
+  <script>
+    function switchTab(panelId, btn) {
+      btn.parentElement.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('bg-academic-blue', 'text-white', 'border-academic-blue');
+        b.classList.add('bg-white', 'text-slate-600', 'border-gray-200');
+      });
+      btn.classList.remove('bg-white', 'text-slate-600', 'border-gray-200');
+      btn.classList.add('bg-academic-blue', 'text-white', 'border-academic-blue');
+      const fig = btn.parentElement.nextElementSibling;
+      fig.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(panelId).classList.add('active');
+    }
+  </script>
+
+</body>
+</html>
