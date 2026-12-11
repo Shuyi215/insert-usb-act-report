@@ -105,7 +105,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <ul class="findings">
 <li><strong>触觉带来部分过程指标改善。</strong>50 条示范下，相对纯视觉基线，加入冻结触觉编码器带来了到槽率（77% → 83%）与平均水平误差的改善（21.8 → 20.9）。</li>
 <li><strong>微调有收益，也有取舍。</strong>相比冻结，微调带来了平均水平误差（20.9 → 19.6）和姿态达标率（84% → 90%）的改善，这提示任务适配有助于利用触觉特征。大偏差率（XY &gt;50 mm）由 8% 降至 6%，说明严重走偏有所减少，但仅凭末态误差还不能区分掉落、空抓或定位失败。</li>
-<li><strong>更多数据主要改善搬运。</strong>微调组从 50 增至 150 条后，平均水平误差（19.6 → 11.9)和到槽率（77% → 98%）改善。这说明增大数据量极大改善了定位精度。但 150 条微调组仍未成功插入，提示在当前数据与训练设置下，仅扩大同类示范尚不足以解决精细插入瓶颈。</li>
+<li><strong>更多数据主要改善搬运。</strong>微调组从 50 增至 150 条后，平均水平误差（19.6 → 11.9 mm）和到槽率（77% → 98%）均有改善。这说明增大数据量极大改善了定位精度。但 150 条微调组仍未成功插入，提示在当前数据与训练设置下，仅扩大同类示范尚不足以解决精细插入瓶颈。</li>
 </ul>
 <h3>为什么搬运改善，精细插入却没有稳定提升？</h3>
 <p>更多示范可能覆盖了更多初始位置与搬运轨迹，使策略更稳地抓取并到达目标附近。但近孔比例（XY &lt;5 mm）为 10% → 13% → 8%，并未随数据量单调增加；厘米级误差的下降仍不足以跨过 0.75 mm 的单边间隙。</p>
@@ -116,7 +116,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <div class="evidence">
 <div>
 <p>典型失败局中，USB 已被搬到红槽上方，但偏心下压后停在槽面。触觉图像可见明显形变与滑动，策略却没有完成后续寻孔纠偏。</p>
-<p>示范末段也存在过冲与折返：前 50 条中，37 条出现至少两次 X 方向的折返，29 条过冲超过 1 mm。这是实例数据缺陷，可能增加了动作的学习难度。</p>
+<p>示范末段也存在过冲与折返：前 50 条中，37 条出现至少两次 X 方向的折返，29 条过冲超过 1 mm。这类示范轨迹问题可能增加动作学习的难度。</p>
 </div>
 <figure>
 <video controls muted playsinline preload="metadata" aria-label="默认微调策略失败示例，Seed 100007" src="static/videos/default_100007.mp4"></video>
@@ -134,9 +134,9 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <figure><a href="static/figures/tactile_phases.png" target="_blank" rel="noopener" aria-label="失败局从未接触、抓取到抵槽下压时的双侧触觉图像，打开原图"><img loading="lazy" decoding="async" src="static/figures/tactile_phases.png" alt="失败局从未接触、抓取到抵槽下压时的双侧触觉图像"></a><figcaption>Seed 100007：未接触 → 夹持 → 偏心抵槽 → 持续下压。Marker 形变与压痕变化提供接触和滑动线索，不能直接等同于力的定量测量。</figcaption></figure>
 <p><strong>触觉图像解读：</strong>GelSight 图像通过胶体表面的光照与形变呈现接触。未接触时，背景较均匀、黑色 Marker 阵列规则；夹住 USB 后出现清晰压痕，提供了接触区域与局部几何形状信息。偏心抵槽时，Marker 倾斜、拉伸，提示切向形变；持续下压后压痕漂移、Marker 错位，则与指尖内的相对滑动和扭转相符。</p>
 <p><strong>对策略训练的意义：</strong>触觉能补充视觉不易辨认的夹持与接触状态，但“看到形变”还不等于“学会纠偏”。本例已有接触异常线索却仍持续下压，提示需要在示范中建立“异常接触 → 调整方向 / 减载 → 再插入”的动作对应。</p>
-<h3>示例数据折返情况可视化</h3>
+<h3>示范轨迹的过冲与折返</h3>
 <figure><a href="static/figures/expert_traj_diagnosis.png" target="_blank" rel="noopener" aria-label="专家示范末段的 X、Z 轨迹及过冲现象，打开原图"><img loading="lazy" decoding="async" src="static/figures/expert_traj_diagnosis.png" alt="专家示范末段的 X、Z 轨迹及过冲现象"></a><figcaption>前 3 条示范末尾 80 帧。前 50 条中的折返和过冲统计见正文。</figcaption></figure>
-<p>由于专家轨迹采用分段运动规划衔接，槽口前常出现过冲与折返现象，导致相似状态对应相反动作标签，这对学习是不利的。</p>
+<p>专家轨迹采用分段运动规划衔接，槽口前常出现过冲与折返。相近位姿可能对应不同方向的动作，增加策略辨识运动阶段的难度。</p>
 <h3>理解推理设置：temporal aggregation 的作用</h3>
 <p>以下为同一 Seed 100007 的两种补充推理设置，用于尝试理解推理设置对动作连续性与接触纠偏的影响。</p>
 <p><strong>时间聚合（temporal aggregation）</strong>在每步预测一个 action chunk，再把不同预测块中<strong>指向同一执行时刻</strong>的动作加权融合，以减少块切换造成的跳变和抖动。它提升动作连续性，但也可能使突发接触后的新推理纠偏动作被历史预测稀释。按上游实现中由旧到新的预测排序，<strong>增大 k 会更偏重较早预测</strong>，可能强化这种历史影响。</p>
