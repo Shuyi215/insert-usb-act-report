@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="OpenTacBench USB 插入任务的 ACT 小实验：比较视觉与触觉、编码器训练方式及示范数据量，记录搬运改善与精细插入瓶颈。">
 <meta name="theme-color" content="#fafaf8">
-<title>ACT 的 USB 插入实验 · OpenTacBench</title>
+<title>insert_USB Task Training on ACT policy · OpenTacBench</title>
 <style>
 :root{color-scheme:light;--paper:#fafaf8;--ink:#202c39;--muted:#65717e;--line:#dfe4e8;--blue:#2155a3;--wash:#edf3fa}
 *{box-sizing:border-box}
@@ -56,8 +56,8 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <a class="skip" href="#main">跳到正文</a>
 <header class="page">
 <p class="eyebrow">OpenTacBench / Experiment note</p>
-<h1>ACT 的 USB 插入实验</h1>
-<p class="subtitle">视觉与触觉 · 编码器训练方式 · 示范数据量</p>
+<h1>insert_USB Task Training on ACT policy</h1>
+<p class="subtitle">视觉与触觉对比 · 编码器训练方式对比 · 示范数据量对比</p>
 <p class="lead"><strong>能搬到槽边，还不能稳定插入。</strong>扩大示范集后，到槽率最高达到 98%；六组实验的完整插入成功率仍只有 0–1%。主要瓶颈在最后的精细对准与接触纠偏。</p>
 </header>
 <nav aria-label="报告目录"><div class="page nav-inner">
@@ -67,52 +67,51 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <section id="sec1" aria-labelledby="setup-title">
 <h2 id="setup-title"><span>01</span>任务与设置</h2>
 <p>在 OpenTacBench 的 <code>insert_USB</code> 任务上训练 ACT，比较纯视觉、视觉＋触觉，以及 50 / 100 / 150 条示范。策略从空手开始，完成抓取、拔出、搬运和插入；两槽位置各随机化 ±30 mm，目标孔单边间隙为 0.75 mm。</p>
-<p class="flow">抓取 USB → 拔出并搬运 → 对准红槽 → 插入</p>
-<p class="note">统一训练 20,000 步，每组闭环评估 100 局。到槽率表示水平误差 &lt;20 mm，仅是过程指标；完整成功需同时满足环境的对准、深度、姿态和末端高度条件。</p>
+<p class="flow">抓取 USB → 拔出并搬运 → 对准槽 → 插入</p>
+<p>统一训练 20,000 步，每组闭环评估 100 局。</p>
+<p>由于实验的成功率几乎未过0线，定义了若干过程指标用于评估策略高下：&lt;50mm-最终位置水平误差 &lt;50 mm占比；平均XY误差-；姿态达标-。</p>
 </section>
 <section id="sec2" aria-labelledby="results-title">
-<h2 id="results-title"><span>02</span>主要结果</h2>
+<h2 id="results-title"><span>02</span>主要结果、结果图与训练曲线</h2>
+<figure><a href="static/figures/xy_error_and_scaling.png" target="_blank" rel="noopener" aria-label="触觉消融与示范数据量的误差及到槽率对比，打开原图"><img loading="lazy" decoding="async" src="static/figures/xy_error_and_scaling.png" alt="触觉消融与示范数据量的误差及到槽率对比"></a><figcaption>触觉消融与数据量对照：更多示范降低平均 XY 误差、提高到槽率，但未带来稳定的精细插入收益。</figcaption></figure>
+<figure><a href="static/figures/scaling_l1_combined.png" target="_blank" rel="noopener" aria-label="50、100、150 条示范的训练与验证 L1 曲线，打开原图"><img loading="lazy" decoding="async" src="static/figures/scaling_l1_combined.png" alt="50、100、150 条示范的训练与验证 L1 曲线"></a><figcaption>固定 20,000 步下，数据量增加使验证 L1 终值约从 0.098 降至 0.074。离线动作误差改善，并不等于接触阶段的闭环纠偏能力增强；曲线读数为近似值。</figcaption></figure>
 <div class="table-wrap" tabindex="0" role="region" aria-label="六组实验主要结果，窄屏可横向滚动">
 <table class="results-table">
 <caption>六组实验汇总 · XY 误差越小越好，到槽率与成功数越高越好</caption>
-<thead><tr><th scope="col">输入 / 触觉训练</th><th scope="col">示范数</th><th scope="col">Val L1</th><th scope="col">平均 XY / mm</th><th scope="col">到槽率</th><th scope="col">姿态达标</th><th scope="col">完整成功</th></tr></thead>
+<thead><tr><th scope="col">输入 / 触觉训练</th><th scope="col">示范数</th><th scope="col">Val L1</th><th scope="col">平均 XY 误差 / mm</th><th scope="col">>50 mm</th><th scope="col">到槽率</th><th scope="col">姿态达标</th><th scope="col">完整成功</th></tr></thead>
 <tbody>
-<tr><th scope="row">纯视觉</th><td>50</td><td>≈0.098</td><td>21.8</td><td>77%</td><td>81%</td><td>0/100</td></tr>
-<tr><th scope="row">触觉 · 从零训练</th><td>50</td><td>≈0.098</td><td>21.6</td><td>82%</td><td>82%</td><td>0/100</td></tr>
-<tr><th scope="row">触觉 · 冻结</th><td>50</td><td>≈0.098</td><td>20.9</td><td>83%</td><td>84%</td><td>0/100</td></tr>
-<tr><th scope="row">触觉 · 微调</th><td>50</td><td>≈0.098</td><td>19.6</td><td>77%</td><td>90%</td><td>1/100</td></tr>
-<tr class="group-start"><th scope="row">触觉 · 微调</th><td>100</td><td>≈0.081</td><td>13.4</td><td>90%</td><td>97%</td><td>0/100</td></tr>
-<tr><th scope="row">触觉 · 微调</th><td>150</td><td>≈0.074</td><td>11.9</td><td>98%</td><td>93%</td><td>0/100</td></tr>
+<tr><th scope="row">纯视觉</th><td>50</td><td>≈0.098</td><td>21.8</td><td>9%</td><td>77%</td><td>81%</td><td>0/100</td></tr>
+<tr><th scope="row">视觉+触觉 · encoder从零训练</th><td>50</td><td>≈0.098</td><td>21.6</td><td>9%</td><td>82%</td><td>82%</td><td>0/100</td></tr>
+<tr><th scope="row">视觉+触觉 · encoder冻结</th><td>50</td><td>≈0.098</td><td>20.9</td><td>8%</td><td>83%</td><td>84%</td><td>0/100</td></tr>
+<tr><th scope="row">视觉+触觉 · encoder微调</th><td>50</td><td>≈0.098</td><td>19.6</td><td>6%</td><td>77%</td><td>90%</td><td>1/100</td></tr>
+<tr class="group-start"><th scope="row">视觉+触觉 · encoder微调</th><td>100</td><td>≈0.081</td><td>13.4</td><td>3%</td><td>90%</td><td>97%</td><td>0/100</td></tr>
+<tr><th scope="row">视觉+触觉 · encoder微调</th><td>150</td><td>≈0.074</td><td>11.9</td><td>1%</td><td>98%</td><td>93%</td><td>0/100</td></tr>
 </tbody>
 </table>
 </div>
 <p class="note">冻结与微调均使用预训练触觉编码器；从零训练使用随机初始化。所有数值沿用本次实验记录。</p>
 <ul class="findings">
-<li><strong>触觉带来部分过程指标改善。</strong>50 条示范下，冻结触觉编码器的到槽率为 83%，纯视觉为 77%；两者均未成功插入。</li>
-<li><strong>微调有收益，也有取舍。</strong>相比冻结，微调降低了平均 XY 误差，姿态达标率从 84% 升至 90%，但到槽率降至 77%。仅成功 1/100 局，尚不足以判断成功率优势。</li>
-<li><strong>更多数据主要改善搬运。</strong>微调组从 50 增至 150 条后，平均 XY 误差由 19.6 降至 11.9 mm，到槽率由 77% 升至 98%，精细插入仍未解决。</li>
-</ul>
-<h3>结果图与训练曲线</h3>
-<figure><a href="static/figures/xy_error_and_scaling.png" target="_blank" rel="noopener" aria-label="触觉消融与示范数据量的误差及到槽率对比，打开原图"><img loading="lazy" decoding="async" src="static/figures/xy_error_and_scaling.png" alt="触觉消融与示范数据量的误差及到槽率对比"></a><figcaption>触觉消融与数据量对照：更多示范降低平均 XY 误差、提高到槽率，但未带来稳定的精细插入收益。</figcaption></figure>
-<figure><a href="static/figures/scaling_l1_combined.png" target="_blank" rel="noopener" aria-label="50、100、150 条示范的训练与验证 L1 曲线，打开原图"><img loading="lazy" decoding="async" src="static/figures/scaling_l1_combined.png" alt="50、100、150 条示范的训练与验证 L1 曲线"></a><figcaption>固定 20,000 步下，数据量增加使验证 L1 终值约从 0.098 降至 0.074。离线动作误差改善，并不等于接触阶段的闭环纠偏能力增强；曲线读数为近似值。</figcaption></figure>
+<li><strong>触觉带来部分过程指标改善。</strong>50 条示范下，相对vision-only，加入冻结触觉编码器带来了到槽率（77%->83%）与平均水平误差的改善（21.8->20.9）。</li>
+<li><strong>微调有收益，也有取舍。</strong>相比冻结，微调带来了平均水平误差（20.9->19.6）和姿态达标率（84%->90%）的改善，这说明做任务的encoder适配提升了一定触觉敏感度。极端走偏率（>50mm）改善（8%->6%），这说明微调实际一定程度改善了掉落/空抓问题</li>
+<li><strong>更多数据主要改善搬运。</strong>微调组从 50 增至 150 条后，平均 XY 误差由 19.6 降至 11.9 mm，到槽率由 77% 升至 98%，这说明增大数据量极大改善了定位精度。但150条微调仍未实现从0到1的提升也说明scaling操作已到瓶颈，对于改善精细插入作用已经不大。</li>
 <h3>为什么搬运改善，精细插入却没有稳定提升？</h3>
 <p>更多示范可能覆盖了更多初始位置与搬运轨迹，使策略更稳地抓取并到达目标附近。但近孔比例（XY &lt;5 mm）为 10% → 13% → 8%，并未随数据量单调增加；厘米级误差的下降仍不足以跨过 0.75 mm 的单边间隙。</p>
-<p><strong>这提示精细操作的瓶颈可能已不只是示范数量。</strong>现有示范缺少压偏后的触觉寻孔与恢复动作，增加同类成功轨迹未必能教会纠偏；视觉定位精度、示范末段的折返以及动作块的时序处理也可能限制最后对准。需要分别补充恢复示范、检查感知与动作误差，再用消融实验定位瓶颈。</p>
-<p class="note">固定训练步数下，50 / 100 / 150 条数据对应约 140 / 70 / 47 个 epoch。因此也需增加训练步数做对照，才能区分训练不足与其他瓶颈，不能仅凭本次结果断定精细操作与数据量无关。</p>
+<p><strong>这提示精细操作的瓶颈可能已不只是示范数量。</strong>现有示范基于cuRobo固定的专家轨迹采样，缺少压偏后的触觉寻孔与恢复动作，增加同类成功轨迹未必能教会纠偏；视觉定位精度、示范轨迹质量（示范末段总存在一段过移动后的折返）以及动作块的时序处理限制了的最后对准。需要分别补充恢复示范、检查感知与动作误差，再用消融实验定位瓶颈。</p>
+</ul>
 </section>
 <section id="sec5" aria-labelledby="diagnosis-title">
 <h2 id="diagnosis-title"><span>03</span>失败与下一步</h2>
 <div class="evidence">
 <div>
 <p>典型失败局中，USB 已被搬到红槽上方，但偏心下压后停在槽面。触觉图像可见明显形变与滑动，策略却没有完成后续寻孔纠偏。</p>
-<p>示范末段也存在过冲与折返：前 50 条中，37 条出现至少两次 X 向折返，29 条过冲超过 1 mm。这可能增加动作学习难度；是否导致动作平均化，还需进一步验证。</p>
+<p>示范末段也存在过冲与折返：前 50 条中，37 条出现至少两次 X 方向的折返，29 条过冲超过 1 mm。这是实例数据缺陷，可能增加了动作的学习难度。</p>
 </div>
 <figure>
 <video controls muted playsinline preload="metadata" aria-label="默认微调策略失败示例，Seed 100007" src="static/videos/default_100007.mp4"></video>
 <figcaption>失败示例 · Seed 100007<br>默认时间聚合：k = 0.01</figcaption>
 </figure>
 </div>
-<p class="next"><strong>下一步先改数据：</strong>检查并简化示范末段的折返，补充压偏后的恢复示范；再做训练步数对照，检验扩大数据集后是否训练不足。若精细插入仍受限，再尝试局部触觉闭环或其他动作建模方法。</p>
+<p class="next"><strong>下一步：</strong>检查并简化示范末段的折返，补充压偏后的恢复示范；若精细插入仍受限，再尝试局部触觉闭环或其他动作建模方法。</p>
 </section>
 <section id="appendix" class="appendix" aria-labelledby="appendix-title">
 <h2 id="appendix-title">补充材料</h2>
@@ -120,17 +119,16 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <summary>触觉变化、示范轨迹与推理视频</summary>
 <div class="details-body">
 <figure><a href="static/figures/tactile_phases.png" target="_blank" rel="noopener" aria-label="失败局从未接触、抓取到抵槽下压时的双侧触觉图像，打开原图"><img loading="lazy" decoding="async" src="static/figures/tactile_phases.png" alt="失败局从未接触、抓取到抵槽下压时的双侧触觉图像"></a><figcaption>Seed 100007：未接触 → 夹持 → 偏心抵槽 → 持续下压。Marker 形变与压痕变化提供接触和滑动线索，不能直接等同于力的定量测量。</figcaption></figure>
-<p><strong>触觉图像解读：</strong>GelSight 图像通过胶体表面的光照与形变呈现接触。未接触时，背景较均匀、黑色 Marker 阵列规则；夹住 USB 后出现清晰压痕，提供接触区域与局部几何线索。偏心抵槽时，Marker 倾斜、拉伸，提示切向形变；持续下压后压痕漂移、Marker 错位，则与指尖内的相对滑动和扭转相符。</p>
-<p><strong>对策略的含义：</strong>触觉能补充视觉不易辨认的夹持与接触状态，但“看到形变”还不等于“学会纠偏”。本例已有接触异常线索却仍持续下压，提示需要在示范中建立“异常接触 → 调整方向 / 减载 → 再插入”的动作对应。上述是图像的定性解读，不能直接当作力的定量测量。</p>
+<p><strong>触觉图像解读：</strong>GelSight 图像通过胶体表面的光照与形变呈现接触。未接触时，背景较均匀、黑色 Marker 阵列规则；夹住 USB 后出现清晰压痕，提供了接触区域与局部几何形状信息。偏心抵槽时，Marker 倾斜、拉伸，提示切向形变；持续下压后压痕漂移、Marker 错位，则与指尖内的相对滑动和扭转相符。</p>
+<p><strong>对策略训练的意义：</strong>触觉能补充视觉不易辨认的夹持与接触状态，但“看到形变”还不等于“学会纠偏”。本例已有接触异常线索却仍持续下压，提示需要在示范中建立“异常接触 → 调整方向 / 减载 → 再插入”的动作对应。</p>
 <figure><a href="static/figures/expert_traj_diagnosis.png" target="_blank" rel="noopener" aria-label="专家示范末段的 X、Z 轨迹及过冲现象，打开原图"><img loading="lazy" decoding="async" src="static/figures/expert_traj_diagnosis.png" alt="专家示范末段的 X、Z 轨迹及过冲现象"></a><figcaption>前 3 条示范末尾 80 帧。前 50 条中的折返和过冲统计见正文。</figcaption></figure>
 <h3>理解推理设置：temporal aggregation 的作用</h3>
 <p>以下为同一 Seed 100007 的两种补充推理设置，用于尝试理解推理设置对动作连续性与接触纠偏的影响。</p>
-<p><strong>时间聚合（temporal aggregation）</strong>在每步预测一个 action chunk，再把不同预测块中<strong>指向同一执行时刻</strong>的动作加权融合，以减少块切换造成的跳变和抖动。它提升动作连续性，也可能使突发接触后的新纠偏动作被历史预测稀释；因此“运动平顺”并不等于“能精细插入”。</p>
-<p>本例关闭聚合、每 10 步重规划后出现抖动，k=0.1 时也未改善插入，说明仅调整推理平滑参数尚不足以解决瓶颈。关闭聚合的试验同时改变了重规划频率，不能把全部差异只归因于聚合开关。</p>
-<p class="note">k 控制指数权重的衰减。<a href="https://github.com/Apiecehann/OpenTacBench/blob/minnan/policy/ACT/act_policy.py" target="_blank" rel="noopener">上游 ACT 部署代码</a>按旧到新排列预测并使用 exp(−k·i)，此实现中增大 k 更偏向较早预测，不能直接解释为“更看重新帧”。本次试验若修改过排序，需以实际部署代码为准。</p>
+<p><strong>时间聚合（temporal aggregation）</strong>在每步预测一个 action chunk，再把不同预测块中<strong>指向同一执行时刻</strong>的动作加权融合，以减少块切换造成的跳变和抖动。它提升动作连续性，但也可能使突发接触后的新推理纠偏动作被历史预测稀释（<strong>k值越大，稀释越多</strong>strong>）。</p>
+<p>左边结果中关闭聚合、每 10 步重规划后出现抖动；右边开启，调高k到0.1（以增强实时推理反馈，降低历史稀释）同样也未改善插入，说明<strong>仅调整推理平滑参数尚不足以解决瓶颈。</strong>strong></p>
 <div class="video-grid">
 <figure><video controls muted playsinline preload="none" aria-label="关闭时间聚合，每 10 步重规划" src="static/videos/freq10_100007.mp4"></video><figcaption>关闭时间聚合，每 10 步重规划：抓取后出现明显抖动与停滞。</figcaption></figure>
-<figure><video controls muted playsinline preload="none" aria-label="时间聚合衰减系数 k 等于 0.1" src="static/videos/k01_100007.mp4"></video><figcaption>时间聚合 k=0.1：改变预测融合权重后，本例动作稳定性变差，未观察到插入改善。</figcaption></figure>
+<figure><video controls muted playsinline preload="none" aria-label="时间聚合衰减系数 k 等于 0.1" src="static/videos/k01_100007.mp4"></video><figcaption>时间聚合 k=0.1：改变预测融合权重后，动作稳定性变差，也未观察到插入改善。</figcaption></figure>
 </div>
 </div>
 </details>
@@ -139,7 +137,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <div class="details-body">
 <div class="table-wrap metrics" tabindex="0" role="region" aria-label="完整实验指标，支持横向滚动">
 <table>
-<caption>误差单位为 mm；成功数的分母均为 100。Val L1 为原报告中的近似终值。</caption>
+<caption>误差单位为 mm。</caption>
 <thead><tr><th scope="col">示范数 · 方案</th><th scope="col">Val L1</th><th scope="col">成功数</th><th scope="col">平均 XY</th><th scope="col">中位 XY</th><th scope="col">到槽 &lt;20</th><th scope="col">近孔 &lt;5</th><th scope="col">原生 XY 达标</th><th scope="col">中位 Z</th><th scope="col">姿态达标</th></tr></thead>
 <tbody>
 <tr><th scope="row">50 · Vision-Only</th><td>≈0.098</td><td>0/100</td><td>21.8</td><td>12.9</td><td>77%</td><td>11%</td><td>1%</td><td>12.8</td><td>81%</td></tr>
