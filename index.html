@@ -70,9 +70,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 <main id="main" class="page">
 <section id="sec1" aria-labelledby="setup-title">
 <h2 id="setup-title"><span>01</span>任务与设置</h2>
-<p>在 OpenTacBench 的 <code>insert_USB</code> 任务上训练 ACT，比较纯视觉、视觉＋触觉，以及 50 / 100 / 150 条示范。策略从空手开始，完成抓取、拔出、搬运和插入；两槽位置各随机化 ±30 mm，目标孔单边间隙为 0.75 mm。</p>
-<p class="flow">抓取 USB → 拔出并搬运 → 对准槽 → 插入</p>
-<p>统一训练 20,000 步，每组闭环评估 100 局。</p>
+<p>在 OpenTacBench 的 <code>insert_USB</code> 任务上训练 ACT，比较纯视觉、视觉＋触觉，以及 50 / 100 / 150 条示范。策略从空手开始，完成抓取、拔出、搬运、对准和插入；两槽位置各随机化 ±30 mm，目标孔单边间隙为 0.75 mm。统一训练 20,000 步，每组闭环评估 100 局。</p>
 <p>由于完整成功率仅为 0–1%，补充以下指标区分策略在搬运、定位和姿态控制上的表现：</p>
 <dl class="metric-guide">
 <div><dt>平均 XY 误差 ↓</dt><dd>各局最终水平位置误差的均值，单位 mm。</dd></div>
