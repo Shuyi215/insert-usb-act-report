@@ -54,6 +54,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 @media(max-width:600px){.metric-guide{grid-template-columns:1fr;gap:6px}.results-table{font-size:13px}h1{font-size:30px;line-height:1.4;letter-spacing:-.02em}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media print{body{background:white;font-size:11pt}nav,.skip{display:none}header{padding-top:0}.page{max-width:none;padding:0}.lead{border:1px solid #bbb;background:white}details{display:block}details>.details-body{display:block}video{display:none}section{break-inside:avoid}a{color:inherit}}
+.experiment-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 32px;margin:12px 0 20px}.experiment-specs .spec-block{min-width:0;margin:0;padding-top:14px;border-top:1px solid var(--line)}.spec-block h3{margin:0 0 12px;font-size:16px}.spec-list{display:grid;grid-template-columns:100px minmax(0,1fr);gap:9px 14px;margin:0;font-size:14px;line-height:1.75}.spec-list dt{color:var(--muted)}.spec-list dd{margin:0;overflow-wrap:anywhere}.spec-block .spec-intro{margin:0 0 10px;font-size:14px}.spec-block .note{margin:12px 0 0}@media(max-width:760px){.experiment-specs{grid-template-columns:1fr;gap:22px}.spec-list{grid-template-columns:90px minmax(0,1fr);gap:8px 12px}}
 </style>
 </head>
 <body>
@@ -149,7 +150,7 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 </div>
 </details>
 <details>
-<summary>完整指标与实验配置</summary>
+<summary>完整指标</summary>
 <div class="details-body">
 <div class="table-wrap metrics" tabindex="0" role="region" aria-label="完整实验指标，支持横向滚动">
 <table>
@@ -165,12 +166,38 @@ footer{border-top:1px solid var(--line);padding-block:20px 30px;color:var(--mute
 </tbody>
 </table>
 </div>
-<p><strong>配置：</strong>Isaac Sim 4.5 / Isaac Lab 2.1.1 / TacEx UIPC；ACT 约 95.58M 参数，ResNet-18 编码器，4 层 Encoder / 7 层 Decoder；双视角相机，图像 256×256。触觉传感器为GelSight-Mini。Batch 64，学习率 1e-5，chunk 50，训练 20,000 步；默认时间聚合 k=0.01，最多 300 策略步。触觉学习率：冻结为 0，从零训练及微调为 1e-5。</p>
-<p><strong>数据：</strong>共采集 155 条示范，原记录的单批采集成功率约 70.3%；对照使用 50 / 100 / 150 条。固定步数下，三个微调数据组的实际训练轮数约为 140 / 70 / 47。</p>
-<p><strong>原生成功条件：</strong><code>|Δx| &lt; 2 mm</code> 且 <code>|Δy| &lt; 2 mm</code>；<code>|Δz| &lt; 3 mm</code>；倾角 &lt;15°；末端高度 &gt;0.145 m，四项须同时满足。原生 XY 达标按两个坐标分量判断，与基于 <code>xy_error</code> 的到槽 / 近孔指标分别列示。</p>
 <p class="note">各组评估 100 局；本报告未提供多次独立训练的方差，不据单次评估判定统计显著性。</p>
 </div>
 </details>
+<details id="experiment-config">
+<summary>实验配置</summary>
+<div class="details-body"><div class="experiment-specs">
+<div class="spec-block"><h3>模型与观测</h3><dl class="spec-list">
+<dt>仿真平台</dt><dd>Isaac Sim 4.5 / Isaac Lab 2.1.1 / TacEx UIPC</dd>
+<dt>策略模型</dt><dd>ACT，约 95.58M 参数</dd>
+<dt>网络结构</dt><dd>ResNet-18 编码器；4 层 Encoder / 7 层 Decoder</dd>
+<dt>视觉输入</dt><dd>双视角相机，图像 256×256</dd>
+<dt>触觉传感器</dt><dd>GelSight Mini</dd>
+</dl></div>
+<div class="spec-block"><h3>训练与推理</h3><dl class="spec-list">
+<dt>训练设置</dt><dd>Batch 64；学习率 1e-5；20,000 步</dd>
+<dt>动作块长度</dt><dd>Chunk size = 50</dd>
+<dt>触觉学习率</dt><dd>冻结：0；从零训练 / 微调：1e-5</dd>
+<dt>时间聚合</dt><dd>默认开启，k = 0.01</dd>
+<dt>评估长度</dt><dd>每局最多 300 策略步</dd>
+</dl></div>
+<div class="spec-block"><h3>示范数据</h3><dl class="spec-list">
+<dt>采集规模</dt><dd>共 155 条；原记录的单批采集成功率约 70.3%</dd>
+<dt>对照规模</dt><dd>50 / 100 / 150 条示范</dd>
+<dt>训练轮数</dt><dd>三个微调组分别约 140 / 70 / 47 个 epoch</dd>
+</dl></div>
+<div class="spec-block"><h3>原生成功条件</h3><p class="spec-intro">以下四项须同时满足：</p><dl class="spec-list">
+<dt>水平对准</dt><dd><code>|Δx| &lt; 2 mm</code> 且 <code>|Δy| &lt; 2 mm</code></dd>
+<dt>插入深度</dt><dd><code>|Δz| &lt; 3 mm</code></dd>
+<dt>竖直姿态</dt><dd>倾角 &lt;15°</dd>
+<dt>末端高度</dt><dd>&gt;0.145 m</dd>
+</dl><p class="note">原生 XY 达标按两个坐标分量判断；到槽率与近孔精度基于 <code>xy_error</code>，分别列示。</p></div>
+</div></div></details>
 </section>
 </main>
 <footer class="page"><span>OpenTacBench · insert_USB · ACT</span><a href="https://github.com/Shuyi215/insert-usb-act-report">GitHub ↗</a></footer>
